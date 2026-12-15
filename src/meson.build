@@ -31,6 +31,7 @@ rust_sources = files(
   'utils.rs',
   'audio/mod.rs',
   'audio/mpris.rs',
+  'audio/output.rs',
   'audio/playlist.rs',
   'gui/mod.rs',
   'gui/discover.rs',

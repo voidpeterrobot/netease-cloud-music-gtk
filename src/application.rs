@@ -177,6 +177,8 @@ pub enum Action {
     // gst
     GstDurationChanged(u64),
     GstStateChanged(gstreamer_play::PlayState),
+    GstOutputChanged,
+    GstError(String, Option<String>),
     GstVolumeChanged(f64),
     GstCacheDownloadComplete(String),
     ScaleSeekUpdate(u64),
@@ -1479,6 +1481,12 @@ impl NeteaseCloudMusicGtk4Application {
             Action::GstStateChanged(state) => {
                 window.gst_state_changed(state);
             }
+            Action::GstOutputChanged => {
+                window.imp().player_controls.notify("output-format");
+            }
+            Action::GstError(message, uri) => {
+                window.imp().player_controls.gst_error(message, uri);
+            }
             Action::GstVolumeChanged(volume) => {
                 window.gst_volume_changed(volume);
             }
@@ -1550,6 +1558,9 @@ impl NeteaseCloudMusicGtk4Application {
     fn show_prefrerences(&self) {
         let window = self.active_window().unwrap();
         let preferences = NeteaseCloudMusicGtk4Preferences::new();
+        if let Some(window) = window.downcast_ref::<NeteaseCloudMusicGtk4Window>() {
+            preferences.bind_output_format(&window.imp().player_controls);
+        }
 
         let (size, unit) = crate::path::get_cache_size();
         preferences.set_cache_size_label(size, unit);

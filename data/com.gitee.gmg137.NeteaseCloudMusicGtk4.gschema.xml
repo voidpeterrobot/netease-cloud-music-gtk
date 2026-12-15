@@ -56,5 +56,21 @@
             <default>false</default>
             <summary>Desktop Lyrics</summary>
         </key>
+        <key name="output-mode" type="s">
+            <choices>
+                <choice value='auto' />
+                <choice value='direct' />
+            </choices>
+            <default>'auto'</default>
+            <summary>Audio output mode (system default or direct ALSA output)</summary>
+        </key>
+        <key name="output-device" type="s">
+            <default>''</default>
+            <summary>ALSA playback device for direct output</summary>
+        </key>
+        <key name="output-bit-perfect" type="b">
+            <default>false</default>
+            <summary>Fix software volume at 100% during direct ALSA output</summary>
+        </key>
     </schema>
 </schemalist>

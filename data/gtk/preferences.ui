@@ -119,6 +119,56 @@
                         </child>
                     </object>
                 </child>
+                <child>
+                    <object class="AdwPreferencesGroup" id="output_group">
+                        <property name="title" translatable="yes">Audio output</property>
+                        <property name="header-suffix">
+                            <object class="GtkButton" id="refresh_devices">
+                                <property name="icon-name">view-refresh-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">Refresh device list</property>
+                                <style>
+                                    <class name="flat"/>
+                                </style>
+                            </object>
+                        </property>
+                        <child>
+                            <object class="AdwComboRow" id="output_mode">
+                                <property name="title" translatable="yes">Output mode</property>
+                                <property name="model">
+                                    <object class="GtkStringList">
+                                        <items>
+                                            <item translatable="yes">System default</item>
+                                            <item translatable="yes">Direct ALSA output</item>
+                                        </items>
+                                    </object>
+                                </property>
+                            </object>
+                        </child>
+                        <child>
+                            <object class="AdwComboRow" id="output_device">
+                                <property name="title" translatable="yes">Device</property>
+                                <property name="use-subtitle">True</property>
+                            </object>
+                        </child>
+                        <child>
+                            <object class="AdwActionRow" id="fixed_volume_row">
+                                <property name="title" translatable="yes">Fix volume at 100%</property>
+                                <property name="subtitle" translatable="yes">Adjust the volume on your hardware before playback.</property>
+                                <property name="activatable-widget">fixed_volume</property>
+                                <child>
+                                    <object class="GtkSwitch" id="fixed_volume">
+                                        <property name="valign">center</property>
+                                    </object>
+                                </child>
+                            </object>
+                        </child>
+                        <child>
+                            <object class="AdwActionRow" id="output_format">
+                                <property name="title" translatable="yes">Current output format</property>
+                            </object>
+                        </child>
+                    </object>
+                </child>
             </object>
         </child>
     </template>

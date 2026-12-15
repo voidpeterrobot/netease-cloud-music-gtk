@@ -5,7 +5,9 @@
 //
 
 mod mpris;
+mod output;
 mod playlist;
 
 pub use mpris::*;
+pub use output::*;
 pub use playlist::*;

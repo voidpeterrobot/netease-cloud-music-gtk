@@ -593,5 +593,69 @@ msgstr "切换为最早优先"
 msgid "Switch to newest first"
 msgstr "切换为最新优先"
 
+#: data/gtk/preferences.ui
+msgid "Audio output"
+msgstr "音频输出"
+
+#: data/gtk/preferences.ui
+msgid "Refresh device list"
+msgstr "刷新设备列表"
+
+#: data/gtk/preferences.ui
+msgid "Output mode"
+msgstr "输出方式"
+
+#: data/gtk/preferences.ui
+msgid "System default"
+msgstr "系统默认"
+
+#: data/gtk/preferences.ui
+msgid "Direct ALSA output"
+msgstr "ALSA 直连输出"
+
+#: data/gtk/preferences.ui
+msgid "Device"
+msgstr "设备"
+
+#: data/gtk/preferences.ui
+msgid "Fix volume at 100%"
+msgstr "固定音量为 100%"
+
+#: data/gtk/preferences.ui
+msgid "Adjust the volume on your hardware before playback."
+msgstr "请在播放前调低硬件音量。"
+
+#: data/gtk/preferences.ui
+msgid "Current output format"
+msgstr "当前输出格式"
+
+#: src/gui/preferences.rs
+msgid "Select a device"
+msgstr "请选择设备"
+
+#: src/gui/preferences.rs
+msgid "Saved device unavailable"
+msgstr "已保存的设备不可用"
+
+#: src/gui/preferences.rs
+msgid "Output changes take effect on the next track."
+msgstr "输出设置将在下次播放时生效。"
+
+#: src/gui/preferences.rs
+msgid "No ALSA playback device available. Using the system default."
+msgstr "没有可用的 ALSA 播放设备，使用系统默认输出。"
+
+#: src/gui/player_controls.rs
+msgid "No direct ALSA output format available"
+msgstr "暂无 ALSA 直连输出格式"
+
+#: src/gui/player_controls.rs
+msgid "Output device {device} is busy. Falling back to the system default."
+msgstr "输出设备 {device} 正忙，已切换到系统默认输出。"
+
+#: src/gui/player_controls.rs
+msgid "Output device {device} is unavailable. Falling back to the system default."
+msgstr "输出设备 {device} 不可用，已切换到系统默认输出。"
+
 #~ msgid "{} songs, {} favs"
 #~ msgstr "{} 首歌曲，{} 收藏"

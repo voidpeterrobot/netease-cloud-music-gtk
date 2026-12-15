@@ -587,3 +587,67 @@ msgstr ""
 #: src/gui/songlist_page.rs
 msgid "Switch to newest first"
 msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Audio output"
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Refresh device list"
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Output mode"
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "System default"
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Direct ALSA output"
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Device"
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Fix volume at 100%"
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Adjust the volume on your hardware before playback."
+msgstr ""
+
+#: data/gtk/preferences.ui
+msgid "Current output format"
+msgstr ""
+
+#: src/gui/preferences.rs
+msgid "Select a device"
+msgstr ""
+
+#: src/gui/preferences.rs
+msgid "Saved device unavailable"
+msgstr ""
+
+#: src/gui/preferences.rs
+msgid "Output changes take effect on the next track."
+msgstr ""
+
+#: src/gui/preferences.rs
+msgid "No ALSA playback device available. Using the system default."
+msgstr ""
+
+#: src/gui/player_controls.rs
+msgid "No direct ALSA output format available"
+msgstr ""
+
+#: src/gui/player_controls.rs
+msgid "Output device {device} is busy. Falling back to the system default."
+msgstr ""
+
+#: src/gui/player_controls.rs
+msgid "Output device {device} is unavailable. Falling back to the system default."
+msgstr ""

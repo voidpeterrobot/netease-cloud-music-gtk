@@ -26,7 +26,7 @@ use crate::{
     utils::*,
 };
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     fs, path,
     rc::Rc,
     sync::{Arc, Mutex},
@@ -87,6 +87,19 @@ impl PlayerControls {
         });
 
         settings.bind("music-rate", self, "music-rate").build();
+        // 用户重新选择输出方式或设备后，下次播放时重试。
+        for key in ["output-mode", "output-device"] {
+            settings.connect_changed(
+                Some(key),
+                clone!(
+                    #[weak(rename_to = obj)]
+                    self,
+                    move |_, _| {
+                        obj.imp().failed_device.take();
+                    }
+                ),
+            );
+        }
     }
 
     pub fn setup_mpris(&self) {
@@ -179,8 +192,9 @@ impl PlayerControls {
 
         let player = imp.player.get().unwrap();
         player.stop();
+        self.setup_output(player, &song_info.song_url);
         player.set_uri(Some(&song_info.song_url));
-        player.set_volume(self.property("volume"));
+        player.set_volume(self.playback_volume());
         player.play();
 
         // 如果存在待执行的 seek 位置，在开始播放后立即定位
@@ -191,6 +205,116 @@ impl PlayerControls {
         }
 
         self.init_play_info(song_info);
+    }
+
+    fn setup_output(&self, player: &Play, uri: &str) {
+        let imp = self.imp();
+        let settings = self.settings();
+        let mode = OutputMode::from_str(&settings.string("output-mode"));
+        let device = settings.string("output-device").to_string();
+        let previous = imp.output.borrow_mut().take();
+        let mut output = None;
+        if mode == OutputMode::Auto || device.is_empty() {
+            imp.failed_device.take();
+        } else if *imp.failed_device.borrow() != device {
+            imp.failed_device.take();
+            if let Some(sink) = build_alsa_sink(&device) {
+                let sender = imp.sender.get().unwrap().clone();
+                if let Some(pad) = sink.static_pad("sink") {
+                    pad.connect_notify(Some("caps"), move |_, _| {
+                        let _ = sender.send_blocking(Action::GstOutputChanged);
+                    });
+                }
+                output = Some(DirectOutput::new(
+                    &player.pipeline(),
+                    sink,
+                    device,
+                    uri.to_owned(),
+                ));
+            } else {
+                self.output_failed(device, DeviceProblem::Unavailable);
+            }
+        }
+        if previous.is_some() && output.is_none() {
+            restore_default_sink(&player.pipeline());
+        }
+        let lock = output.is_some() && settings.boolean("output-bit-perfect");
+        imp.output.replace(output);
+        self.lock_volume(lock);
+        self.notify("output-format");
+    }
+
+    fn playback_volume(&self) -> f64 {
+        if self.imp().volume_locked.get() {
+            1.0
+        } else {
+            self.property("volume")
+        }
+    }
+
+    fn lock_volume(&self, lock: bool) {
+        let imp = self.imp();
+        // 保持启动静音，用户解除静音后下次播放再固定音量。
+        let lock = lock && self.property::<f64>("volume") > 0.0;
+        if imp.volume_locked.replace(lock) != lock {
+            imp.volume_button.set_sensitive(!lock);
+            imp.volume_button.set_value(self.playback_volume() * 10.0);
+        }
+    }
+
+    fn output_failed(&self, device: String, problem: DeviceProblem) {
+        let text = match problem {
+            DeviceProblem::Busy => gettext_f(
+                "Output device {device} is busy. Falling back to the system default.",
+                &[("device", &device)],
+            ),
+            DeviceProblem::Unavailable => gettext_f(
+                "Output device {device} is unavailable. Falling back to the system default.",
+                &[("device", &device)],
+            ),
+        };
+        self.imp().failed_device.replace(device);
+        self.imp()
+            .sender
+            .get()
+            .unwrap()
+            .send_blocking(Action::AddToast(text))
+            .unwrap();
+    }
+
+    pub fn gst_error(&self, message: String, uri: Option<String>) {
+        let imp = self.imp();
+        let player = imp.player.get().unwrap();
+        // 切歌前排队的错误不能中断新歌曲。
+        if let (Some(uri), Some(current)) = (uri, player.uri())
+            && uri != current.as_str()
+        {
+            return;
+        }
+        let problem = imp.output.borrow().as_ref().and_then(DirectOutput::problem);
+        if let Some(problem) = problem {
+            let output = imp.output.borrow_mut().take().unwrap();
+            self.output_failed(output.device.clone(), problem);
+            // 保留当前歌曲，直接在默认设备上重播，不推进播放列表。
+            player.stop();
+            restore_default_sink(&player.pipeline());
+            self.lock_volume(false);
+            self.notify("output-format");
+            self.notify("volume");
+            player.set_uri(Some(&output.uri));
+            player.set_volume(self.playback_volume());
+            player.play();
+            return;
+        }
+
+        let sender = imp.sender.get().unwrap();
+        sender
+            .send_blocking(Action::AddToast(gettext_f(
+                "Playback error:{err}",
+                &[("err", &message)],
+            )))
+            .unwrap();
+        sender.send_blocking(Action::PlayNextSong).unwrap();
     }
 
     pub fn next_song(&self) {
@@ -233,7 +357,7 @@ impl PlayerControls {
         let artist_label = imp.artist_label.get();
         artist_label.set_label(&song_info.singer);
 
-        let volume = self.property("volume");
+        let volume = self.playback_volume();
         if let Some(mpris) = imp.mpris.get() {
             crate::MAINCONTEXT.spawn_local_with_priority(
                 Priority::LOW,
@@ -313,14 +437,11 @@ impl PlayerControls {
         });
 
         let sender = sender_.clone();
-        player_sig.connect_error(move |_, e, _| {
+        player_sig.connect_error(move |_, err, details| {
+            let uri = details.and_then(|s| s.get::<String>("uri").ok());
             sender
-                .send_blocking(Action::AddToast(gettext_f(
-                    "Playback error:{err}",
-                    &[("err", &e.to_string())],
-                )))
+                .send_blocking(Action::GstError(err.to_string(), uri))
                 .unwrap();
-            sender.send_blocking(Action::PlayNextSong).unwrap();
         });
 
         let sender = sender_.clone();
@@ -472,7 +593,11 @@ impl PlayerControls {
     }
 
     pub fn gst_volume_changed(&self, volume: f64) {
-        self.set_property("volume", volume);
+        let imp = self.imp();
+        // 固定音量及切换设备前排队的通知不能覆盖用户音量。
+        if !imp.volume_locked.get() && imp.player.get().unwrap().volume() == volume {
+            self.set_property("volume", volume);
+        }
     }
 
     pub fn gst_cache_download_complete(&self, loc: String) {
@@ -870,6 +995,9 @@ impl PlayerControls {
     }
 
     pub fn set_volume(&self, value: f64) {
+        if self.imp().volume_locked.get() {
+            return;
+        }
         let old: f64 = self.property("volume");
         if (old * 100.0).round() as i64 != (value * 100.0).round() as i64 {
             self.set_property("volume", value);
@@ -1072,6 +1200,10 @@ mod imp {
         pub playlist: Arc<Mutex<PlayList>>,
         pub mpris: OnceCell<Rc<MprisController>>,
         pub debounce: OnceCell<Debounce>,
+
+        pub output: RefCell<Option<DirectOutput>>,
+        pub failed_device: RefCell<String>,
+        pub volume_locked: Cell<bool>,
 
         volume: Cell<f64>,
         loops: Cell<LoopsState>,
@@ -1361,6 +1493,9 @@ mod imp {
             static PROPERTIES: Lazy<Vec<ParamSpec>> = Lazy::new(|| {
                 vec![
                     ParamSpecDouble::builder("volume").build(),
+                    glib::ParamSpecString::builder("output-format")
+                        .read_only()
+                        .build(),
                     ParamSpecEnum::builder::<LoopsState>("loops").build(),
                     ParamSpecUInt::builder("music-rate").build(),
                     ParamSpecUInt64::builder("duration").build(),
@@ -1404,6 +1539,14 @@ mod imp {
         fn property(&self, _id: usize, pspec: &ParamSpec) -> Value {
             match pspec.name() {
                 "volume" => self.volume.get().to_value(),
+                "output-format" => self
+                    .output
+                    .borrow()
+                    .as_ref()
+                    .and_then(|output| negotiated_format(&output.sink))
+                    .map(|format| format.to_string())
+                    .unwrap_or_else(|| gettext("No direct ALSA output format available"))
+                    .to_value(),
                 "loops" => self.loops.get().to_value(),
                 "music-rate" => self.music_rate.get().to_value(),
                 "duration" => self.duration.get().to_value(),
